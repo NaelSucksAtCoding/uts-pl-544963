@@ -6,6 +6,7 @@ use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 #[Fillable([
@@ -22,6 +23,14 @@ class Booking extends Model
     use HasFactory;
 
     public const STATUS_PEMBAYARAN = ['belum_bayar', 'dp', 'lunas'];
+
+    /**
+     * @return HasMany<Pembayaran, $this>
+     */
+    public function pembayaran(): HasMany
+    {
+        return $this->hasMany(Pembayaran::class);
+    }
 
     /**
      * Get the attributes that should be cast.
