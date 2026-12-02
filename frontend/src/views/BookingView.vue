@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import api from '../api'
 import AppIcon from '../components/AppIcon.vue'
+import PembayaranModal from '../components/PembayaranModal.vue'
 import SpecularButton from '../components/SpecularButton.vue'
 
 const STATUS = {
@@ -27,6 +28,7 @@ const inputNama = ref(null)
 const sorotId = ref(null)
 
 const hapusTarget = ref(null)
+const pembayaranTarget = ref(null)
 
 function formKosong() {
   return {
@@ -199,16 +201,24 @@ async function hapus() {
   }
 }
 
+// Pop up pembayaran tetap terbuka supaya riwayat dan sisa tagihan yang baru langsung terlihat.
+async function pembayaranTersimpan(ringkasan) {
+  tampilkanPesan('Pembayaran berhasil dicatat.')
+  await muatBookings()
+  sorot(ringkasan.booking_id)
+}
+
 // Tombol Esc menutup dialog yang sedang terbuka.
 function tanganiEsc(event) {
   if (event.key !== 'Escape') return
   if (hapusTarget.value) hapusTarget.value = null
+  else if (pembayaranTarget.value) pembayaranTarget.value = null
   else if (formTerbuka.value) tutupForm()
 }
 
 // Halaman di belakang pop up tidak ikut ter-scroll saat pop up terbuka.
-watch([formTerbuka, hapusTarget], ([formBuka, hapusBuka]) => {
-  document.body.style.overflow = formBuka || hapusBuka ? 'hidden' : ''
+watch([formTerbuka, hapusTarget, pembayaranTarget], ([formBuka, hapusBuka, bayarBuka]) => {
+  document.body.style.overflow = formBuka || hapusBuka || bayarBuka ? 'hidden' : ''
 })
 
 onMounted(() => {
@@ -294,6 +304,13 @@ onBeforeUnmount(() => {
           <div class="price">{{ rupiah(booking.total_harga) }}</div>
 
           <div class="actions">
+            <button
+              class="icon-btn"
+              :aria-label="`Pembayaran booking ${booking.nama_penyewa}`"
+              @click="pembayaranTarget = booking"
+            >
+              <AppIcon name="wallet" />
+            </button>
             <button class="icon-btn" :aria-label="`Ubah booking ${booking.nama_penyewa}`" @click="mulaiUbah(booking)">
               <AppIcon name="pencil" />
             </button>
@@ -411,6 +428,16 @@ onBeforeUnmount(() => {
           </div>
         </form>
       </div>
+    </Transition>
+
+    <!-- Riwayat dan catat pembayaran -->
+    <Transition name="pop" :duration="{ enter: 400, leave: 150 }">
+      <PembayaranModal
+        v-if="pembayaranTarget"
+        :booking="pembayaranTarget"
+        @tutup="pembayaranTarget = null"
+        @tersimpan="pembayaranTersimpan"
+      />
     </Transition>
 
     <Transition name="toast">
