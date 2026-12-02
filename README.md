@@ -81,6 +81,15 @@ docker compose start db    # backend kembali healthy
 - Port Prometheus dan Grafana hanya dibuka di `127.0.0.1`. Password admin Grafana wajib diisi di `.env`, jadi `admin/admin` tidak bisa dipakai.
 - Alarm `BackendMati` berbunyi kalau backend tidak bisa ditarik selama 1 menit. Coba dengan `docker compose stop backend`, lalu buka `/alerts`.
 
+### Catat Pembayaran
+
+Admin bisa mencatat pembayaran tiap booking (DP lalu pelunasan), dan status pembayaran booking berubah otomatis. Dokumennya: [PRD.md](PRD.md), [erd.md](erd.md), [openapi.yaml](openapi.yaml), dan [plan.md](plan.md).
+
+- Di frontend, klik ikon dompet di kartu booking untuk melihat riwayat, sisa tagihan, dan mencatat pembayaran.
+- `GET /api/bookings/{id}/pembayaran` menampilkan riwayat dan ringkasan. `POST /api/bookings/{id}/pembayaran` mencatat satu pembayaran (`jumlah`, `metode`: `tunai`/`transfer`/`qris`, `catatan` opsional).
+- Pembayaran pertama minimal 30% dari total harga, dan total pembayaran tidak boleh melebihi total harga. Kalau dilanggar, API membalas 422.
+- Tesnya ada di `backend/tests/Feature/PembayaranApiTest.php`, dan contoh request-nya ada di folder "Pembayaran" pada koleksi Postman.
+
 ## Menjalankan tanpa Docker
 
 **Backend** (terminal 1):

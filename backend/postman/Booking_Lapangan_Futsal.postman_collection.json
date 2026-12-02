@@ -29,6 +29,10 @@
 			"key": "booking_id",
 			"value": "1",
 			"type": "string"
+		},
+		{
+			"key": "bayar_booking_id",
+			"value": ""
 		}
 	],
 	"item": [
@@ -432,6 +436,298 @@
 							"raw": "{{base_url}}/bookings",
 							"host": ["{{base_url}}"],
 							"path": ["bookings"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Pembayaran",
+			"description": "Fitur catat pembayaran (PRD.md, openapi.yaml). Memakai booking sendiri bernilai Rp300.000 yang dihapus lagi di akhir folder.",
+			"item": [
+				{
+					"name": "Tambah Booking untuk Pembayaran (201)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"pm.collectionVariables.set('bayar_booking_id', pm.response.json().data.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings",
+							"host": ["{{base_url}}"],
+							"path": ["bookings"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nama_penyewa\": \"Dewi Anggraini\",\n    \"nomor_lapangan\": 8,\n    \"jam_mulai\": \"2030-01-10 18:00\",\n    \"jam_selesai\": \"2030-01-10 20:00\",\n    \"total_harga\": 300000,\n    \"status_pembayaran\": \"belum_bayar\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Catat DP Kurang dari 30% (422)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422', () => pm.response.to.have.status(422));",
+									"pm.test('Error di field jumlah', () => pm.expect(pm.response.json().errors).to.have.property('jumlah'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"jumlah\": 80000,\n    \"metode\": \"transfer\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Catat DP 30% (201)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"pm.test('Status booking jadi dp', () => pm.expect(pm.response.json().ringkasan.status_pembayaran).to.eql('dp'));",
+									"pm.test('Sisa tagihan 210000', () => pm.expect(pm.response.json().ringkasan.sisa_tagihan).to.eql(210000));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"jumlah\": 90000,\n    \"metode\": \"transfer\",\n    \"catatan\": \"DP lewat transfer\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Catat Melebihi Sisa Tagihan (422)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422', () => pm.response.to.have.status(422));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"jumlah\": 250000,\n    \"metode\": \"tunai\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Lihat Riwayat Pembayaran",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"pm.test('Ada 1 pembayaran', () => pm.expect(pm.response.json().data).to.have.lengthOf(1));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						}
+					}
+				},
+				{
+					"name": "Lunasi Sisa Tagihan (201)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"pm.test('Status booking jadi lunas', () => pm.expect(pm.response.json().ringkasan.status_pembayaran).to.eql('lunas'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"jumlah\": 210000,\n    \"metode\": \"tunai\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Bayar Setelah Lunas (422)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 422', () => pm.response.to.have.status(422));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}/pembayaran",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}", "pembayaran"]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"jumlah\": 1000,\n    \"metode\": \"tunai\"\n}"
+						}
+					}
+				},
+				{
+					"name": "Hapus Booking Pembayaran",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/bookings/{{bayar_booking_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["bookings", "{{bayar_booking_id}}"]
 						}
 					}
 				}

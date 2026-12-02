@@ -1,0 +1,203 @@
+openapi: 3.0.3
+info:
+  title: Booking Lapangan Futsal - Pembayaran
+  version: 1.0.0
+  description: Kontrak endpoint fitur catat pembayaran booking (lihat PRD.md).
+servers:
+  - url: http://localhost:8000/api
+security:
+  - bearerAuth: []
+
+paths:
+  /bookings/{booking}/pembayaran:
+    parameters:
+      - name: booking
+        in: path
+        required: true
+        description: ID booking
+        schema:
+          type: integer
+          example: 1
+
+    get:
+      summary: Lihat riwayat pembayaran dan sisa tagihan sebuah booking
+      operationId: daftarPembayaran
+      responses:
+        "200":
+          description: Riwayat pembayaran, urut dari yang paling lama
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, ringkasan]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Pembayaran"
+                  ringkasan:
+                    $ref: "#/components/schemas/Ringkasan"
+        "401":
+          $ref: "#/components/responses/TanpaToken"
+        "404":
+          $ref: "#/components/responses/TidakDitemukan"
+
+    post:
+      summary: Catat satu pembayaran untuk sebuah booking
+      operationId: catatPembayaran
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PembayaranBaru"
+      responses:
+        "201":
+          description: Pembayaran tercatat, status booking diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, data, ringkasan]
+                properties:
+                  message:
+                    type: string
+                    example: Pembayaran berhasil dicatat.
+                  data:
+                    $ref: "#/components/schemas/Pembayaran"
+                  ringkasan:
+                    $ref: "#/components/schemas/Ringkasan"
+        "401":
+          $ref: "#/components/responses/TanpaToken"
+        "404":
+          $ref: "#/components/responses/TidakDitemukan"
+        "422":
+          description: >
+            Validasi gagal: jumlah atau metode tidak valid, pembayaran pertama
+            kurang dari 30% total harga, atau jumlah melebihi sisa tagihan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidasiGagal"
+              examples:
+                kurangDariDp:
+                  summary: Pembayaran pertama kurang dari 30%
+                  value:
+                    message: Pembayaran pertama minimal Rp90.000 (30% dari total harga).
+                    errors:
+                      jumlah: ["Pembayaran pertama minimal Rp90.000 (30% dari total harga)."]
+                lebihBayar:
+                  summary: Melebihi sisa tagihan
+                  value:
+                    message: Jumlah melebihi sisa tagihan Rp100.000.
+                    errors:
+                      jumlah: ["Jumlah melebihi sisa tagihan Rp100.000."]
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token Sanctum dari POST /login
+
+  schemas:
+    PembayaranBaru:
+      type: object
+      required: [jumlah, metode]
+      properties:
+        jumlah:
+          type: integer
+          minimum: 1
+          example: 90000
+        metode:
+          type: string
+          enum: [tunai, transfer, qris]
+          example: transfer
+        catatan:
+          type: string
+          maxLength: 255
+          nullable: true
+          example: DP lewat transfer BCA
+
+    Pembayaran:
+      type: object
+      required: [id, booking_id, jumlah, metode, dibayar_pada, catatan]
+      properties:
+        id:
+          type: integer
+          example: 1
+        booking_id:
+          type: integer
+          example: 1
+        jumlah:
+          type: integer
+          example: 90000
+        metode:
+          type: string
+          enum: [tunai, transfer, qris]
+        dibayar_pada:
+          type: string
+          description: Format Y-m-d H:i, diisi server saat pembayaran dicatat
+          example: "2026-12-02 19:30"
+        catatan:
+          type: string
+          nullable: true
+
+    Ringkasan:
+      type: object
+      required: [booking_id, total_harga, total_dibayar, sisa_tagihan, status_pembayaran]
+      properties:
+        booking_id:
+          type: integer
+          example: 1
+        total_harga:
+          type: integer
+          example: 300000
+        total_dibayar:
+          type: integer
+          example: 90000
+        sisa_tagihan:
+          type: integer
+          example: 210000
+        status_pembayaran:
+          type: string
+          enum: [belum_bayar, dp, lunas]
+          example: dp
+
+    ValidasiGagal:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    Pesan:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+  responses:
+    TanpaToken:
+      description: Token tidak ada atau tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Pesan"
+          example:
+            message: Token tidak ada atau tidak valid.
+    TidakDitemukan:
+      description: Booking tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Pesan"
+          example:
+            message: Data tidak ditemukan.
