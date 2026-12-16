@@ -1,0 +1,12 @@
+# Celah yang diterima sementara, beserta alasannya. Setiap baris punya tanggal kedaluwarsa
+# (exp:), jadi setelah tanggal itu Trivy kembali menggagalkan workflow dan harus dicek ulang.
+
+# golang.org/x/net v0.63.0 di binary frankenphp (image dunglas/frankenphp:1.14.1-php8.3.37-alpine,
+# dibangun 3 Desember 2026). Perbaikannya ada di x/net 0.64.0, tetapi per 16 Desember 2026
+# belum ada image FrankenPHP yang memuatnya. Keduanya celah DoS, bukan eksekusi kode:
+# - CVE-2026-97044: nama host Unicode yang sangat panjang. Backend hanya dijangkau lewat
+#   Nginx, yang membatasi ukuran header request.
+# - CVE-2026-97047: backend HTTP/2 jahat yang mengirim banyak trailer. Caddy di sini tidak
+#   meneruskan request ke backend lain (tidak ada reverse_proxy).
+CVE-2026-97044 exp:2026-12-30
+CVE-2026-97047 exp:2026-12-30
