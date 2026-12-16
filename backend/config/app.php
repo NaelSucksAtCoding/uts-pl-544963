@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Password Admin dari Seeder
+    |--------------------------------------------------------------------------
+    |
+    | Password akun admin@futsal.test yang dibuat DatabaseSeeder. Wajib diisi
+    | di produksi, supaya admin tidak dibuat dengan password yang tertulis
+    | di repository publik.
+    |
+    */
+
+    'seed_admin_password' => env('SEED_ADMIN_PASSWORD'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

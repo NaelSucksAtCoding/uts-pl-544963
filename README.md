@@ -18,11 +18,11 @@ Sistem manajemen booking lapangan futsal / mini soccer, terdiri dari RESTful API
 ## Menjalankan dengan Docker Compose
 
 ```bash
-cp .env.example .env     # lalu isi APP_KEY, DB_PASSWORD, dan DB_ROOT_PASSWORD
+cp .env.example .env     # lalu isi APP_KEY, DB_PASSWORD, DB_ROOT_PASSWORD, dan ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-Buka http://localhost:8080 dan login dengan `admin@futsal.test` / `password`. API juga bisa diakses langsung di http://localhost:8000/api (misalnya dari Postman).
+Buka http://localhost:8080 dan login dengan `admin@futsal.test` dan password dari `ADMIN_PASSWORD` di `.env`. Password bawaan `password` hanya berlaku saat menjalankan backend tanpa Docker di laptop. API juga bisa diakses langsung di http://localhost:8000/api (misalnya dari Postman).
 
 | Service | Image | Keterangan |
 |---|---|---|

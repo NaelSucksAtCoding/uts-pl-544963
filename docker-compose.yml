@@ -56,6 +56,8 @@ services:
       CACHE_STORE: file
       RUN_MIGRATIONS: "true"
       RUN_SEEDER: "true"
+      # Password akun admin pertama. Tanpa ini seeder menolak membuat admin di produksi.
+      SEED_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi di .env}
     ports:
       - "${BACKEND_PORT:-8000}:80"
     healthcheck:

@@ -137,8 +137,11 @@ jobs:
           APP_KEY: ${{ secrets.APP_KEY }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
+          # Password admin acak untuk uji ini saja, bukan password bawaan "password".
+          SEED_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          export SEED_ADMIN_PASSWORD
           docker run -d --name backend --network host \
-            -e APP_KEY -e DB_PASSWORD \
+            -e APP_KEY -e DB_PASSWORD -e SEED_ADMIN_PASSWORD \
             -e DB_CONNECTION=mysql -e DB_HOST=127.0.0.1 -e DB_PORT=3306 \
             -e DB_DATABASE=futsal -e DB_USERNAME=root \
             -e RUN_MIGRATIONS=true -e RUN_SEEDER=true \
@@ -153,7 +156,11 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/api/bookings)" = "401"
           curl -sf -X POST http://127.0.0.1/api/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"admin@futsal.test","password":"password"}' | grep -q '"token"'
+            -d "{\"email\":\"admin@futsal.test\",\"password\":\"$SEED_ADMIN_PASSWORD\"}" | grep -q '"token"'
+          # Password bawaan lama harus ditolak.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1/api/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@futsal.test","password":"password"}')" = "422"
           echo "Backend berjalan: migrasi MySQL, login, dan proteksi token berhasil."
 
       - name: Uji image frontend
