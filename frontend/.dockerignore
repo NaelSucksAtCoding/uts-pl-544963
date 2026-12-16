@@ -2,12 +2,20 @@
 node_modules
 dist
 
+# Riwayat git bisa memuat rahasia lama dan seluruh kode sumber
+.git
+.github
+
 # Konfigurasi lokal
 .env
 .env.*
 !.env.example
 
-# Tidak dibutuhkan untuk build
+# Tidak dibutuhkan untuk build (termasuk berkas tes)
+tests
+coverage
+**/*.test.*
+**/*.spec.*
 .vscode
 Dockerfile
 .dockerignore
