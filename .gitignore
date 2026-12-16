@@ -1,2 +1,6 @@
-# Kredensial Docker Compose (salin dari .env.example)
+# Kredensial Docker Compose (salin dari .env.example).
+# Berlaku untuk semua folder: .env dan semua variannya (.env.prod, .env.staging, ...)
+# tidak boleh ikut di-commit. Hanya contoh berisi placeholder yang boleh.
 .env
+.env.*
+!.env.example
