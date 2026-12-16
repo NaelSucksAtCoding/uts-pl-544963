@@ -78,6 +78,9 @@ services:
       LOG_LEVEL: info
       # Cache tidak memakai database, supaya /health bisa membedakan keduanya.
       CACHE_STORE: file
+      # Frontend dan API ada di origin yang sama (Nginx meneruskan /api), jadi tidak ada
+      # origin lain yang boleh memanggil API dari browser.
+      CORS_ALLOWED_ORIGINS: ""
       RUN_MIGRATIONS: "true"
       RUN_SEEDER: "true"
       # Password akun admin pertama. Tanpa ini seeder menolak membuat admin di produksi.
