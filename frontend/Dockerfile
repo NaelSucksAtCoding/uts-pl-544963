@@ -17,9 +17,25 @@ RUN npm run build
 
 # Tahap 2: sajikan hasil build dengan Nginx.
 # Hanya folder dist yang disalin, sehingga image akhir tidak berisi node_modules.
-FROM nginx:1.27.3-alpine
+# nginx:1.30.7-alpine3.24-slim: versi stable terbaru yang sudah menambal CVE Nginx 1.30.6,
+# varian slim (tanpa curl, njs, dsb.), di Alpine 3.24 yang masih didukung. Menggantikan
+# nginx:1.27.3-alpine (Alpine 3.20, sudah habis masa dukungannya).
+FROM nginx:1.30.7-alpine3.24-slim
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+# Langkah ini masih sebagai root:
+# - paket Alpine diperbarui ke versi yang sudah menambal CVE (temuan Trivy);
+# - Nginx disiapkan berjalan tanpa root: baris "user" dihapus, pid dipindah ke /tmp,
+#   dan folder cache (file sementara Nginx) diberikan ke user nginx.
+RUN apk upgrade --no-cache \
+    && sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+    && chown -R nginx:nginx /var/cache/nginx
 
-EXPOSE 80
+# Berkas konfigurasi dan hasil build milik root, jadi proses Nginx hanya bisa membacanya.
+COPY --chown=root:root nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chown=root:root --from=build /app/dist /usr/share/nginx/html
+
+# Jalan sebagai user nginx (uid 101), bukan root.
+USER nginx
+
+# Port di atas 1024 bisa dibuka tanpa root.
+EXPOSE 8080
