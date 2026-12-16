@@ -2,6 +2,11 @@
 vendor
 node_modules
 
+# Riwayat git bisa memuat rahasia lama dan seluruh kode sumber
+.git
+.github
+.gitattributes
+
 # Nilai rahasia tidak boleh masuk ke image
 .env
 .env.*
@@ -23,8 +28,9 @@ public/hot
 public/storage
 public/build
 
-# Tidak dibutuhkan saat aplikasi berjalan
+# Tidak dibutuhkan saat aplikasi berjalan (termasuk berkas tes)
 tests
+**/*Test.php
 postman
 phpunit.xml
 .phpunit.cache

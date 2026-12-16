@@ -6,9 +6,11 @@ if [ -z "$APP_KEY" ]; then
     exit 1
 fi
 
-# Siapkan file database jika memakai SQLite (default Laravel).
+# Siapkan file database jika memakai SQLite (default Laravel). File ditaruh di
+# storage, satu-satunya folder yang boleh ditulis www-data, bukan di folder database.
 if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ] && [ -z "$DB_DATABASE" ]; then
-    touch database/database.sqlite
+    export DB_DATABASE=/app/storage/database.sqlite
+    touch "$DB_DATABASE"
 fi
 
 # Migrasi dan seeder opsional, diaktifkan lewat environment variable.

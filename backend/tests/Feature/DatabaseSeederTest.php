@@ -6,6 +6,8 @@ use App\Models\Booking;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Tests\TestCase;
 
 class DatabaseSeederTest extends TestCase
@@ -31,5 +33,31 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(1, User::count());
         $this->assertDatabaseCount('bookings', 2);
         $this->assertDatabaseMissing('bookings', ['nama_penyewa' => 'Siti Rahma']);
+    }
+
+    public function test_seeder_memakai_password_admin_dari_env(): void
+    {
+        config(['app.seed_admin_password' => 'rahasia-dari-env']);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::firstWhere('email', 'admin@futsal.test');
+        $this->assertTrue(Hash::check('rahasia-dari-env', $admin->password));
+        $this->assertFalse(Hash::check('password', $admin->password));
+    }
+
+    public function test_seeder_di_produksi_menolak_tanpa_password_admin(): void
+    {
+        config(['app.seed_admin_password' => null]);
+        $this->app['env'] = 'production';
+
+        $this->expectException(RuntimeException::class);
+
+        // Dipanggil langsung, karena db:seed di produksi meminta konfirmasi interaktif.
+        try {
+            $this->app->make(DatabaseSeeder::class)->run();
+        } finally {
+            $this->assertDatabaseCount('users', 0);
+        }
     }
 }
