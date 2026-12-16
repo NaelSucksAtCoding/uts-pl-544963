@@ -32,6 +32,7 @@ RUN apk upgrade --no-cache \
 
 # Berkas konfigurasi dan hasil build milik root, jadi proses Nginx hanya bisa membacanya.
 COPY --chown=root:root nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chown=root:root header-keamanan.conf /etc/nginx/header-keamanan.conf
 COPY --chown=root:root --from=build /app/dist /usr/share/nginx/html
 
 # Jalan sebagai user nginx (uid 101), bukan root.
