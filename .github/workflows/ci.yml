@@ -137,30 +137,39 @@ jobs:
           APP_KEY: ${{ secrets.APP_KEY }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
+          # Password admin acak untuk uji ini saja, bukan password bawaan "password".
+          SEED_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          export SEED_ADMIN_PASSWORD
           docker run -d --name backend --network host \
-            -e APP_KEY -e DB_PASSWORD \
+            -e APP_KEY -e DB_PASSWORD -e SEED_ADMIN_PASSWORD \
             -e DB_CONNECTION=mysql -e DB_HOST=127.0.0.1 -e DB_PORT=3306 \
             -e DB_DATABASE=futsal -e DB_USERNAME=root \
             -e RUN_MIGRATIONS=true -e RUN_SEEDER=true \
             "$BACKEND_IMAGE"
 
+          # Backend berjalan tanpa root, jadi mendengarkan di port 8080.
           for _ in $(seq 1 30); do
-            curl -sf http://127.0.0.1/health > /dev/null && break
+            curl -sf http://127.0.0.1:8080/health > /dev/null && break
             sleep 2
           done
 
-          curl -sf http://127.0.0.1/health | grep -q '"status":"healthy"'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/api/bookings)" = "401"
-          curl -sf -X POST http://127.0.0.1/api/login \
+          curl -sf http://127.0.0.1:8080/health | grep -q '"status":"healthy"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/bookings)" = "401"
+          curl -sf -X POST http://127.0.0.1:8080/api/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"admin@futsal.test","password":"password"}' | grep -q '"token"'
+            -d "{\"email\":\"admin@futsal.test\",\"password\":\"$SEED_ADMIN_PASSWORD\"}" | grep -q '"token"'
+          # Password bawaan lama harus ditolak.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@futsal.test","password":"password"}')" = "422"
           echo "Backend berjalan: migrasi MySQL, login, dan proteksi token berhasil."
 
       - name: Uji image frontend
         run: |
-          docker run -d --name frontend -p 8080:80 "$FRONTEND_IMAGE"
+          # Port 8080 di host sudah dipakai backend, jadi frontend dipetakan ke 8081.
+          docker run -d --name frontend -p 8081:8080 "$FRONTEND_IMAGE"
           sleep 2
-          curl -sf http://127.0.0.1:8080/ | grep -q '<div id="app">'
+          curl -sf http://127.0.0.1:8081/ | grep -q '<div id="app">'
           echo "Frontend berjalan dan menyajikan aplikasi Vue."
 
       - name: Log container jika gagal

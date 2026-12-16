@@ -3,6 +3,9 @@
 
 {
 	skip_install_trust
+	# Admin API Caddy (localhost:2019) bisa mengubah konfigurasi server saat berjalan.
+	# Tidak dipakai, jadi dimatikan.
+	admin off
 	frankenphp
 	# Metrik request (jumlah, status, waktu tanggap) untuk Prometheus.
 	metrics
@@ -14,8 +17,8 @@
 	metrics /metrics
 }
 
-# HTTP biasa di port 80; HTTPS ditangani di luar container.
-:80 {
+# HTTP biasa di port 8080, supaya bisa dibuka tanpa root. HTTPS ditangani di luar container.
+:8080 {
 	# Access log ke stdout, sehingga setiap request yang dilayani FrankenPHP
 	# terlihat di "docker compose logs backend".
 	# Header dan alamat IP klien tidak ikut dicatat, supaya log bebas data pribadi.

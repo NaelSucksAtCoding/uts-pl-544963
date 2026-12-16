@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -29,7 +30,7 @@ class DatabaseSeeder extends Seeder
         User::create([
             'name' => 'Admin Futsal',
             'email' => 'admin@futsal.test',
-            'password' => 'password',
+            'password' => $this->passwordAdmin(),
         ]);
 
         Booking::create([
@@ -58,5 +59,24 @@ class DatabaseSeeder extends Seeder
             'total_harga' => 300000,
             'status_pembayaran' => 'belum_bayar',
         ]);
+    }
+
+    /**
+     * Password admin dari SEED_ADMIN_PASSWORD. Password bawaan "password" hanya dipakai
+     * di laptop (php artisan serve) dan saat tes, tidak pernah di produksi.
+     */
+    private function passwordAdmin(): string
+    {
+        $password = config('app.seed_admin_password');
+
+        if (filled($password)) {
+            return $password;
+        }
+
+        if (app()->environment('production')) {
+            throw new RuntimeException('SEED_ADMIN_PASSWORD wajib diisi untuk membuat akun admin di produksi.');
+        }
+
+        return 'password';
     }
 }

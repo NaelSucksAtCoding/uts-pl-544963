@@ -13,16 +13,17 @@ Sistem manajemen booking lapangan futsal / mini soccer, terdiri dari RESTful API
 | [`backend/`](backend) | RESTful API Laravel + Sanctum, feature test, dan [Postman collection](backend/postman/Booking_Lapangan_Futsal.postman_collection.json) |
 | [`frontend/`](frontend) | Aplikasi Vue.js (Vite + Axios) yang memakai API backend |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | GitHub Actions: test backend, build frontend, dan deploy ke ghcr.io |
+| [`.github/workflows/keamanan.yml`](.github/workflows/keamanan.yml) | GitHub Actions: pemindaian celah keamanan image dengan Trivy |
 | [`docker-compose.yml`](docker-compose.yml) | Menjalankan seluruh sistem (MySQL, backend, frontend) dengan satu perintah |
 
 ## Menjalankan dengan Docker Compose
 
 ```bash
-cp .env.example .env     # lalu isi APP_KEY, DB_PASSWORD, dan DB_ROOT_PASSWORD
+cp .env.example .env     # lalu isi APP_KEY, DB_PASSWORD, DB_ROOT_PASSWORD, dan ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-Buka http://localhost:8080 dan login dengan `admin@futsal.test` / `password`. API juga bisa diakses langsung di http://localhost:8000/api (misalnya dari Postman).
+Buka http://localhost:8080 dan login dengan `admin@futsal.test` dan password dari `ADMIN_PASSWORD` di `.env`. Password bawaan `password` hanya berlaku saat menjalankan backend tanpa Docker di laptop. API diakses lewat frontend di http://localhost:8080/api (misalnya dari Postman); backend sendiri tidak punya port ke laptop.
 
 | Service | Image | Keterangan |
 |---|---|---|
@@ -42,21 +43,21 @@ Menghentikan sistem tanpa menghapus data: `docker compose down`. Data tetap ada 
 
 ### FrankenPHP
 
-Backend dijalankan dengan [FrankenPHP](https://frankenphp.dev) (`dunglas/frankenphp:1.9.1-php8.3.26-bookworm`), server aplikasi PHP yang dibangun di atas web server Caddy, menggantikan `php artisan serve` maupun PHP-FPM dengan Nginx. Konfigurasinya ada di [`backend/docker/Caddyfile`](backend/docker/Caddyfile), dengan access log aktif sehingga setiap request tercatat di log container.
+Backend dijalankan dengan [FrankenPHP](https://frankenphp.dev) (`dunglas/frankenphp:1.14.1-php8.3.37-alpine`), server aplikasi PHP yang dibangun di atas web server Caddy, menggantikan `php artisan serve` maupun PHP-FPM dengan Nginx. Konfigurasinya ada di [`backend/docker/Caddyfile`](backend/docker/Caddyfile), dengan access log aktif sehingga setiap request tercatat di log container.
 
 Bukti request dilayani FrankenPHP:
 
 ```bash
 docker compose logs backend | grep "FrankenPHP started"   # FrankenPHP aktif beserta versi PHP
 docker compose logs backend | grep "handled request"      # access log setiap request
-curl -I http://localhost:8000/api/bookings                # header "Server: Caddy" dan "X-Powered-By: PHP/8.3.26"
+docker compose exec backend curl -sI localhost:8080/up    # header "Server: FrankenPHP Caddy"; versi PHP tidak ditampilkan (expose_php Off)
 ```
 
 ### Log dan Health Check
 
 - Log Laravel keluar ke stdout dalam bentuk JSON, tidak ada berkas log di dalam container. Lihat dengan `docker compose logs backend`.
 - Setiap log memuat `siapa`, `aksi`, dan `sebab`. Password, token, email, nama penyewa, dan alamat IP tidak dicatat.
-- `GET http://localhost:8000/health` memeriksa database dan cache. Balasannya 200 kalau sehat, dan 503 kalau ada yang bermasalah, dengan nama bagian yang bermasalah di `bermasalah`.
+- `GET /health` (di dalam container: `docker compose exec backend curl -s localhost:8080/health`) memeriksa database dan cache. Balasannya 200 kalau sehat, dan 503 kalau ada yang bermasalah, dengan nama bagian yang bermasalah di `bermasalah`.
 - Healthcheck backend di `docker-compose.yml` memakai `/health`, jadi statusnya menjadi `unhealthy` saat database mati dan kembali `healthy` setelah database menyala.
 - Log tiap container dibatasi 3 berkas @ 10 MB.
 
@@ -73,13 +74,13 @@ docker compose start db    # backend kembali healthy
 
 | Layanan | Alamat | Isi |
 |---|---|---|
-| Prometheus | http://localhost:9090 | `/targets` untuk status sumber metrik, `/alerts` untuk alarm |
 | Grafana | http://localhost:3000 | Dashboard "Booking Futsal: Kesehatan Layanan" (login `admin` dengan `GRAFANA_ADMIN_PASSWORD` dari `.env`) |
 
 - Konfigurasi ada di [`monitoring/`](monitoring/): `prometheus/prometheus.yml`, `prometheus/alerts.yml`, dan dashboard `grafana/dashboards/booking-futsal.json` yang dimuat otomatis.
 - Metrik aplikasi diambil dari FrankenPHP di `backend:9180/metrics`. Port ini tidak dibuka ke laptop.
-- Port Prometheus dan Grafana hanya dibuka di `127.0.0.1`. Password admin Grafana wajib diisi di `.env`, jadi `admin/admin` tidak bisa dipakai.
-- Alarm `BackendMati` berbunyi kalau backend tidak bisa ditarik selama 1 menit. Coba dengan `docker compose stop backend`, lalu buka `/alerts`.
+- Port Grafana hanya dibuka di `127.0.0.1`. Password admin Grafana wajib diisi di `.env`, jadi `admin/admin` tidak bisa dipakai.
+- Prometheus tidak punya login, jadi port-nya tidak dibuka. Status sumber metrik dan alarm dilihat lewat Grafana (Explore dan Alerting), atau dari dalam container: `docker compose exec prometheus wget -qO- localhost:9090/api/v1/alerts`.
+- Alarm `BackendMati` berbunyi kalau backend tidak bisa ditarik selama 1 menit. Coba dengan `docker compose stop backend`.
 
 ### Catat Pembayaran
 
@@ -120,11 +121,25 @@ Dokumentasi lengkap: [backend/README.md](backend/README.md) dan [frontend/README
 
 | Berkas | Isi |
 |---|---|
-| [`backend/Dockerfile`](backend/Dockerfile) | FrankenPHP 1.9.1 (PHP 8.3.26). `composer.json` dan `composer.lock` disalin dan dipasang sebelum kode aplikasi supaya cache lapisan bekerja |
-| [`frontend/Dockerfile`](frontend/Dockerfile) | Multi-stage: Node.js membangun aplikasi, Nginx menyajikan hasil build (tanpa `node_modules`) |
-| `backend/.dockerignore`, `frontend/.dockerignore` | Mengecualikan dependency, `.env`, database lokal, dan berkas yang tidak dibutuhkan |
+| [`backend/Dockerfile`](backend/Dockerfile) | FrankenPHP 1.14.1 (PHP 8.3.37) di Alpine. Berjalan sebagai `www-data` di port 8080. `composer.json` dan `composer.lock` disalin dan dipasang sebelum kode aplikasi supaya cache lapisan bekerja |
+| [`frontend/Dockerfile`](frontend/Dockerfile) | Multi-stage: Node.js membangun aplikasi, Nginx 1.30.7 (Alpine, slim) menyajikan hasil build (tanpa `node_modules`). Berjalan sebagai `nginx` di port 8080 |
+| `backend/.dockerignore`, `frontend/.dockerignore` | Mengecualikan `.git`, dependency, `.env`, database lokal, berkas tes, dan berkas yang tidak dibutuhkan |
 
 Nilai rahasia seperti `APP_KEY` dan `DB_PASSWORD` tidak ditulis di Dockerfile, melainkan diberikan lewat environment variable saat container dijalankan (dari `.env` pada Docker Compose, atau dari GitHub Secrets pada job deploy).
+
+## Keamanan
+
+- **Tanpa root.** Backend berjalan sebagai `www-data` dan frontend sebagai `nginx`. Kode aplikasi milik root, jadi hanya bisa dibaca; yang boleh ditulis hanya `storage` dan `bootstrap/cache` (lewat `COPY --chown`). Cek dengan `docker compose exec backend whoami`.
+- **Image dikunci versinya** dan memakai varian Alpine yang kecil. Paket Alpine frontend diperbarui saat build.
+- **Port seperlunya.** Hanya frontend (`8080`) dan Grafana (`127.0.0.1:3000`) yang dibuka. Database ada di jaringan internal `data`, backend di jaringan internal `data` dan `aplikasi`, jadi keduanya tidak bisa dijangkau dari laptop dan tidak punya akses ke internet.
+- **Hak container dibatasi.** Backend dan frontend memakai `cap_drop: ALL` dan `no-new-privileges`; filesystem frontend read-only.
+- **Rahasia.** `.env` tidak di-commit; password admin aplikasi (`ADMIN_PASSWORD`), database, dan Grafana wajib diisi di `.env`.
+- **Pemindaian otomatis.** [`keamanan.yml`](.github/workflows/keamanan.yml) memindai image backend dan frontend dengan Trivy (CRITICAL dan HIGH) di setiap push dan setiap Senin. Bisa juga dijalankan di laptop:
+
+```bash
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
+  image --severity CRITICAL,HIGH --ignore-unfixed uts-backend
+```
 
 ## Alur Kerja Git
 
