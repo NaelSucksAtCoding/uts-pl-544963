@@ -1,0 +1,65 @@
+name: Keamanan
+
+# Pemindaian keamanan dengan Trivy.
+# - push: setiap perubahan kode dan Dockerfile langsung dipindai.
+# - schedule: setiap Senin 02:00 UTC (09:00 WIB), karena CVE baru terus muncul
+#   walaupun kodenya tidak berubah. Jadwal ini berjalan di branch main.
+# - workflow_dispatch: bisa dijalankan manual dari tab Actions.
+on:
+  push:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+# Hanya butuh membaca kode.
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Trivy image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      # Satu image gagal tidak menghentikan pemindaian image lainnya.
+      fail-fast: false
+      matrix:
+        image: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image ${{ matrix.image }}
+        run: docker build -t "uts-${{ matrix.image }}:${{ github.sha }}" "${{ matrix.image }}"
+
+      # Action dikunci ke commit SHA, bukan tag: tag bisa dipindahkan ke kode lain,
+      # commit SHA tidak.
+      - name: Pindai celah keamanan (CRITICAL dan HIGH)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: uts-${{ matrix.image }}:${{ github.sha }}
+          # Versi Trivy yang sama dengan yang dipakai di laptop.
+          version: v0.62.1
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          # Celah yang belum ada perbaikannya tidak bisa ditindaklanjuti, jadi tidak
+          # membuat workflow gagal.
+          ignore-unfixed: true
+          # Workflow gagal (merah) kalau ada temuan.
+          exit-code: "1"
+
+  repo:
+    name: Trivy repo (Dockerfile dan rahasia)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Memeriksa kesalahan konfigurasi Dockerfile (misalnya berjalan sebagai root)
+      # dan rahasia yang tidak sengaja ikut di-commit.
+      - name: Pindai konfigurasi dan rahasia
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          version: v0.62.1
+          scanners: misconfig,secret
+          severity: CRITICAL,HIGH
+          exit-code: "1"
