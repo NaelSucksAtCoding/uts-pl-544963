@@ -133,6 +133,9 @@ Nilai rahasia seperti `APP_KEY` dan `DB_PASSWORD` tidak ditulis di Dockerfile, m
 - **Image dikunci versinya** dan memakai varian Alpine yang kecil. Paket Alpine frontend diperbarui saat build.
 - **Port seperlunya.** Hanya frontend (`8080`) dan Grafana (`127.0.0.1:3000`) yang dibuka. Database ada di jaringan internal `data`, backend di jaringan internal `data` dan `aplikasi`, jadi keduanya tidak bisa dijangkau dari laptop dan tidak punya akses ke internet.
 - **Hak container dibatasi.** Backend dan frontend memakai `cap_drop: ALL` dan `no-new-privileges`; filesystem frontend read-only.
+- **Header keamanan.** Nginx frontend mengirim Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, dan Cross-Origin-*-Policy di setiap balasan (lihat [`frontend/header-keamanan.conf`](frontend/header-keamanan.conf)).
+- **CORS dibatasi.** API tidak lagi membalas `Access-Control-Allow-Origin: *`. Origin yang diizinkan dibaca dari `CORS_ALLOWED_ORIGINS`; lewat Docker Compose nilainya kosong karena frontend dan API ada di origin yang sama.
+- **Scan dari luar.** Diuji dengan OWASP ZAP Baseline: `docker run --rm -v "$(pwd)":/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8080 -r zap.html -I`.
 - **Rahasia.** `.env` tidak di-commit; password admin aplikasi (`ADMIN_PASSWORD`), database, dan Grafana wajib diisi di `.env`.
 - **Pemindaian otomatis.** [`keamanan.yml`](.github/workflows/keamanan.yml) memindai image backend dan frontend dengan Trivy (CRITICAL dan HIGH) di setiap push dan setiap Senin. Bisa juga dijalankan di laptop:
 
