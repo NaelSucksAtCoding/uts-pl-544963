@@ -137,7 +137,7 @@ Nilai rahasia seperti `APP_KEY` dan `DB_PASSWORD` tidak ditulis di Dockerfile, m
 - **Pemindaian otomatis.** [`keamanan.yml`](.github/workflows/keamanan.yml) memindai image backend dan frontend dengan Trivy (CRITICAL dan HIGH) di setiap push dan setiap Senin. Bisa juga dijalankan di laptop:
 
 ```bash
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.62.1 \
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
   image --severity CRITICAL,HIGH --ignore-unfixed uts-backend
 ```
 
